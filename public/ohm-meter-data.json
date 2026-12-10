@@ -1,0 +1,48 @@
+{
+  "app": {
+    "name": "مقياس أوم — فحص وحساب المقاومات",
+    "shortName": "مقياس أوم",
+    "standard": "IEC 60062",
+    "version": "1.0.0",
+    "modes": [
+      { "id": "colors", "nameAr": "اختيار الألوان" },
+      { "id": "camera", "nameAr": "تصوير / رفع صورة" },
+      { "id": "code", "nameAr": "الرقم المطبوع (SMD)" },
+      { "id": "decorative", "nameAr": "المقاومات الزخرفية" }
+    ]
+  },
+  "colors": [
+    { "id": "black", "nameAr": "أسود", "nameEn": "Black", "hex": "#18181B", "digit": 0, "multiplier": 1, "tolerancePercent": null, "tcrPpm": 250 },
+    { "id": "brown", "nameAr": "بني", "nameEn": "Brown", "hex": "#78350F", "digit": 1, "multiplier": 10, "tolerancePercent": 1, "tcrPpm": 100 },
+    { "id": "red", "nameAr": "أحمر", "nameEn": "Red", "hex": "#DC2626", "digit": 2, "multiplier": 100, "tolerancePercent": 2, "tcrPpm": 50 },
+    { "id": "orange", "nameAr": "برتقالي", "nameEn": "Orange", "hex": "#EA580C", "digit": 3, "multiplier": 1000, "tolerancePercent": 0.05, "tcrPpm": 15 },
+    { "id": "yellow", "nameAr": "أصفر", "nameEn": "Yellow", "hex": "#EAB308", "digit": 4, "multiplier": 10000, "tolerancePercent": 0.02, "tcrPpm": 25 },
+    { "id": "green", "nameAr": "أخضر", "nameEn": "Green", "hex": "#16A34A", "digit": 5, "multiplier": 100000, "tolerancePercent": 0.5, "tcrPpm": 20 },
+    { "id": "blue", "nameAr": "أزرق", "nameEn": "Blue", "hex": "#2563EB", "digit": 6, "multiplier": 1000000, "tolerancePercent": 0.25, "tcrPpm": 10 },
+    { "id": "violet", "nameAr": "بنفسجي", "nameEn": "Violet", "hex": "#7C3AED", "digit": 7, "multiplier": 10000000, "tolerancePercent": 0.1, "tcrPpm": 5 },
+    { "id": "grey", "nameAr": "رمادي", "nameEn": "Grey", "hex": "#64748B", "digit": 8, "multiplier": 100000000, "tolerancePercent": 0.01, "tcrPpm": 1 },
+    { "id": "white", "nameAr": "أبيض", "nameEn": "White", "hex": "#F8FAFC", "digit": 9, "multiplier": 1000000000, "tolerancePercent": null, "tcrPpm": null },
+    { "id": "gold", "nameAr": "ذهبي", "nameEn": "Gold", "hex": "#D4AF37", "digit": null, "multiplier": 0.1, "tolerancePercent": 5, "tcrPpm": null },
+    { "id": "silver", "nameAr": "فضي", "nameEn": "Silver", "hex": "#CBD5E1", "digit": null, "multiplier": 0.01, "tolerancePercent": 10, "tcrPpm": null }
+  ],
+  "commonPresets": [
+    { "label": "220 Ω", "kiloOhms": 0.22, "bandCount": 4, "bands": ["red", "red", "brown", "gold"], "bodyFinish": "beige" },
+    { "label": "330 Ω", "kiloOhms": 0.33, "bandCount": 4, "bands": ["orange", "orange", "brown", "gold"], "bodyFinish": "beige" },
+    { "label": "1 kΩ", "kiloOhms": 1, "bandCount": 4, "bands": ["brown", "black", "red", "gold"], "bodyFinish": "beige" },
+    { "label": "4.7 kΩ", "kiloOhms": 4.7, "bandCount": 4, "bands": ["yellow", "violet", "red", "gold"], "bodyFinish": "beige" },
+    { "label": "10 kΩ", "kiloOhms": 10, "bandCount": 4, "bands": ["brown", "black", "orange", "gold"], "bodyFinish": "beige" },
+    { "label": "47 kΩ", "kiloOhms": 47, "bandCount": 4, "bands": ["yellow", "violet", "orange", "gold"], "bodyFinish": "beige" },
+    { "label": "100 kΩ", "kiloOhms": 100, "bandCount": 4, "bands": ["brown", "black", "yellow", "gold"], "bodyFinish": "beige" },
+    { "label": "1 MΩ", "kiloOhms": 1000, "bandCount": 5, "bands": ["brown", "black", "black", "yellow", "brown"], "bodyFinish": "blue" }
+  ],
+  "decorativePresets": [
+    { "label": "4.7 Ω", "kiloOhms": 0.0047, "hasFifthBand": true, "bands": ["yellow", "violet", "gold", "gold", "black"], "bodyFinish": "white" },
+    { "label": "0.22 Ω", "kiloOhms": 0.00022, "hasFifthBand": true, "bands": ["red", "red", "silver", "gold", "black"], "bodyFinish": "white" },
+    { "label": "0.47 Ω", "kiloOhms": 0.00047, "hasFifthBand": true, "bands": ["yellow", "violet", "silver", "gold", "black"], "bodyFinish": "white" },
+    { "label": "1 Ω", "kiloOhms": 0.001, "hasFifthBand": true, "bands": ["brown", "black", "gold", "gold", "black"], "bodyFinish": "white" },
+    { "label": "2.2 Ω", "kiloOhms": 0.0022, "hasFifthBand": true, "bands": ["red", "red", "gold", "gold", "black"], "bodyFinish": "white" },
+    { "label": "10 Ω", "kiloOhms": 0.01, "hasFifthBand": true, "bands": ["brown", "black", "black", "gold", "black"], "bodyFinish": "grey" },
+    { "label": "22 Ω", "kiloOhms": 0.022, "hasFifthBand": true, "bands": ["red", "red", "black", "gold", "black"], "bodyFinish": "grey" },
+    { "label": "47 Ω", "kiloOhms": 0.047, "hasFifthBand": false, "bands": ["yellow", "violet", "black", "gold", "black"], "bodyFinish": "white" }
+  ]
+}

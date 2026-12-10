@@ -1,0 +1,6 @@
+{
+  "name": "مقياس أوم — فحص وحساب المقاومات",
+  "description": "أداة دقيقة لقراءة المقاومات الكهربائية بالكاميرا أو اختيار الألوان وحساب قيمتها بالكيلو أوم والأوم ونسبة السماح.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
