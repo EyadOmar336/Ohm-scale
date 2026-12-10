@@ -422,6 +422,20 @@ Carefully inspect the resistor in the image:
     }
   });
 
+  app.get('/.well-known/apple-app-site-association', (_req, res, next) => {
+    const candidates = [
+      path.resolve(__dirname, 'public', '.well-known', 'apple-app-site-association'),
+      path.resolve(__dirname, 'dist', '.well-known', 'apple-app-site-association'),
+    ];
+    for (const filePath of candidates) {
+      if (fs.existsSync(filePath)) {
+        res.type('application/json');
+        return res.sendFile(filePath);
+      }
+    }
+    return next();
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -431,7 +445,7 @@ Carefully inspect the resistor in the image:
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { dotfiles: 'allow' }));
     app.get('/{*splat}', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });

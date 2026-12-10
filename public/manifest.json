@@ -12,11 +12,24 @@
   "lang": "ar",
   "theme_color": "#2563EB",
   "background_color": "#F8FAFC",
+  "prefer_related_applications": false,
   "categories": ["utilities", "education", "productivity"],
   "icons": [
     {
+      "src": "/pwa-144x144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "/pwa-192x192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-384x384.png",
+      "sizes": "384x384",
       "type": "image/png",
       "purpose": "any"
     },
@@ -31,6 +44,48 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "اختيار الألوان",
+      "short_name": "الألوان",
+      "url": "/?mode=colors",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "تصوير المقاومة",
+      "short_name": "الكاميرا",
+      "url": "/?mode=camera",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "الرقم المطبوع (SMD)",
+      "short_name": "SMD",
+      "url": "/?mode=code",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "المقاومات الزخرفية",
+      "short_name": "الزخرفية",
+      "url": "/?mode=decorative",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshot-mobile.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "واجهة مقياس أوم للهواتف الذكية"
+    },
+    {
+      "src": "/screenshot-desktop.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "واجهة مقياس أوم للأجهزة اللوحية والحاسوب"
     }
   ]
 }

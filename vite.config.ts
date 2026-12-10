@@ -15,17 +15,28 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: [
           'manifest.json',
+          'favicon.ico',
           'icon.svg',
           'apple-touch-icon.png',
+          'pwa-144x144.png',
           'pwa-192x192.png',
+          'pwa-384x384.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'screenshot-mobile.png',
+          'screenshot-desktop.png',
+          'offline.html',
           'ohm-meter-data.json',
         ],
         manifest: false,
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-          navigateFallbackDenylist: [/^\/api\//, /^\/APK145\//, /\.json$/i],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/APK145\//,
+            /^\/\.well-known\//,
+            /\.json$/i,
+          ],
           runtimeCaching: [
             {
               urlPattern: /^\/api\/.*/i,

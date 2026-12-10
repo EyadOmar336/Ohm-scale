@@ -37,7 +37,19 @@ type WorkbenchMode = 'colors' | 'camera' | 'code' | 'decorative';
 const HISTORY_STORAGE_KEY = 'ohm-meter-resistor-history-v1';
 
 export default function App() {
-  const [mode, setMode] = useState<WorkbenchMode>('colors');
+  const [mode, setMode] = useState<WorkbenchMode>(() => {
+    if (typeof window === 'undefined') return 'colors';
+    const param = new URLSearchParams(window.location.search).get('mode');
+    if (
+      param === 'colors' ||
+      param === 'camera' ||
+      param === 'code' ||
+      param === 'decorative'
+    ) {
+      return param;
+    }
+    return 'colors';
+  });
   const [bandCount, setBandCount] = useState<BandCount>(4);
   const [bands, setBands] = useState<ResistorColorId[]>([
     'yellow',
