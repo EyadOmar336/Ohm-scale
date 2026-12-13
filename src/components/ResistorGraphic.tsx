@@ -8,6 +8,7 @@ import {
   getBandRoles,
   normalizeBandsForCount,
 } from '../lib/resistor';
+import { getBandRoleTitle, getColorLabel, useAppSettings } from '../lib/i18n';
 
 interface ResistorGraphicProps {
   bandCount: BandCount;
@@ -68,37 +69,45 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
   onSelectBand,
   onFlipDirection,
 }) => {
+  const { theme, lang } = useAppSettings();
+  const isAr = lang === 'ar';
   const safeBands = normalizeBandsForCount(bands, bandCount);
   const roles = getBandRoles(bandCount);
   const positions = BAND_X_POSITIONS[bandCount];
   const palette = BODY_PALETTES[bodyFinish];
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 transition-colors">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-          <span>انقر على أي نطاق لتغيير لونه</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            {isAr ? 'انقر على أي نطاق لتغيير لونه' : 'Click any band to edit color'}
+          </span>
           <span className="hidden sm:inline" aria-hidden="true">·</span>
-          <span className="hidden sm:inline">القراءة من اليسار لليمين</span>
+          <span className="hidden sm:inline">
+            {isAr ? 'القراءة من اليسار إلى اليمين' : 'Read left to right'}
+          </span>
         </div>
         <button
           type="button"
           onClick={onFlipDirection}
-          className="inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
-          title="عكس ترتيب النطاقات"
+          className="inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+          title={isAr ? 'عكس ترتيب النطاقات' : 'Flip band direction'}
         >
           <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>عكس الاتجاه</span>
+          <span>{isAr ? 'عكس الاتجاه' : 'Flip Direction'}</span>
         </button>
       </div>
 
       {/* Technical blueprint grid backdrop */}
       <div
         dir="ltr"
-        className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50 px-2 py-4 sm:px-6 sm:py-6"
+        className="relative overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 py-4 sm:px-6 sm:py-6"
         style={{
           backgroundImage:
-            'radial-gradient(#cbd5e1 1px, transparent 1px)',
+            theme === 'dark'
+              ? 'radial-gradient(#334155 1px, transparent 1px)'
+              : 'radial-gradient(#cbd5e1 1px, transparent 1px)',
           backgroundSize: '18px 18px',
         }}
       >
@@ -106,7 +115,7 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
           viewBox="0 0 680 190"
           className="mx-auto w-full max-w-[640px] select-none"
           role="img"
-          aria-label="رسم تفاعلي للمقاومة الكهربائية"
+          aria-label={isAr ? 'رسم تفاعلي للمقاومة الكهربائية' : 'Interactive resistor graphic'}
         >
           <defs>
             <linearGradient id="leadMetal" x1="0" y1="0" x2="0" y2="1">
@@ -167,6 +176,7 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
             const width = 20;
             const yTop = 56;
             const height = 84;
+            const roleTitle = roles[idx] ? getBandRoleTitle(roles[idx].role, lang) : '';
 
             return (
               <g
@@ -175,7 +185,7 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                 className="cursor-pointer"
                 role="button"
                 tabIndex={0}
-                aria-label={`${roles[idx]?.labelAr}: ${colorDef.nameAr}`}
+                aria-label={`${roleTitle}: ${getColorLabel(colorDef, lang)}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -183,7 +193,6 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                   }
                 }}
               >
-                {/* Invisible wider hit target for easy touch */}
                 <rect
                   x={x - 8}
                   y={yTop - 10}
@@ -192,7 +201,6 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                   fill="transparent"
                 />
 
-                {/* Active indicator line & label */}
                 {isSelected && (
                   <>
                     <line
@@ -200,10 +208,10 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                       y1={28}
                       x2={x + width / 2}
                       y2={50}
-                      stroke="#2563EB"
+                      stroke="#3B82F6"
                       strokeWidth="2"
                     />
-                    <circle cx={x + width / 2} cy={26} r="4" fill="#2563EB" />
+                    <circle cx={x + width / 2} cy={26} r="4" fill="#3B82F6" />
                     <rect
                       x={x - 3}
                       y={yTop - 4}
@@ -211,13 +219,12 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                       height={height + 8}
                       rx="3"
                       fill="none"
-                      stroke="#2563EB"
+                      stroke="#3B82F6"
                       strokeWidth="2.2"
                     />
                   </>
                 )}
 
-                {/* Band pigment */}
                 <rect
                   x={x}
                   y={yTop}
@@ -228,7 +235,6 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                   strokeWidth="0.75"
                 />
 
-                {/* Cylindrical shading overlay */}
                 <rect
                   x={x}
                   y={yTop}
@@ -238,13 +244,12 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                   pointerEvents="none"
                 />
 
-                {/* Band index number below body */}
                 <text
                   x={x + width / 2}
                   y={166}
                   textAnchor="middle"
                   className="font-mono text-[11px] font-semibold"
-                  fill={isSelected ? '#2563EB' : '#64748B'}
+                  fill={isSelected ? '#3B82F6' : theme === 'dark' ? '#94A3B8' : '#64748B'}
                 >
                   {idx + 1}
                 </text>
@@ -255,13 +260,14 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
 
         {/* Bottom legend strip of selected bands */}
         <div
-          dir="rtl"
-          className="mt-3 flex flex-wrap items-center justify-center gap-2 border-t border-slate-200/80 pt-3"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="mt-3 flex flex-wrap items-center justify-center gap-2 border-t border-slate-200/80 dark:border-slate-800 pt-3"
         >
           {safeBands.map((colorId, idx) => {
             const def = COLOR_MAP[colorId];
             const role = roles[idx];
             const isSelected = idx === activeBandIndex;
+            const roleLabel = role ? getBandRoleTitle(role.role, lang) : '';
             return (
               <button
                 key={`legend-${idx}`}
@@ -269,8 +275,8 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                 onClick={() => onSelectBand(idx)}
                 className={`inline-flex max-w-full min-h-[38px] sm:min-h-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? 'border-blue-600 bg-blue-50 text-blue-900 font-semibold'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 font-semibold'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
                 <span
@@ -281,7 +287,7 @@ export const ResistorGraphic: React.FC<ResistorGraphicProps> = ({
                   }}
                 />
                 <span className="truncate">
-                  {idx + 1}. {role?.labelAr}: {def.nameAr}
+                  {idx + 1}. {roleLabel}: {getColorLabel(def, lang)}
                 </span>
               </button>
             );

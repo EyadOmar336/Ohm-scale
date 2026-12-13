@@ -5,6 +5,11 @@ import {
   FIFTH_SPECIAL_BAND_LABELS,
   ResistorColorId,
 } from '../lib/resistor';
+import {
+  FIFTH_SPECIAL_BAND_LABELS_EN,
+  getColorLabel,
+  useAppSettings,
+} from '../lib/i18n';
 
 interface DecorativeResistorGraphicProps {
   bands: ResistorColorId[];
@@ -40,6 +45,8 @@ export const DecorativeResistorGraphic: React.FC<
   onSelectBand,
   onFlipDirection,
 }) => {
+  const { theme, lang } = useAppSettings();
+  const isAr = lang === 'ar';
   const palette = DECORATIVE_PALETTES[bodyFinish];
   const visibleCount = hasFifthBand ? 5 : 4;
   const visibleBands = bands.slice(0, visibleCount);
@@ -47,34 +54,47 @@ export const DecorativeResistorGraphic: React.FC<
     ? [206, 254, 304, 366, 448]
     : [220, 274, 328, 438];
 
-  const roleLabels = hasFifthBand
-    ? ['الرقم الأول', 'الرقم الثاني', 'المُضاعِف', 'نسبة السماح', 'النطاق الفيوزي']
-    : ['الرقم الأول', 'الرقم الثاني', 'المُضاعِف', 'نسبة السماح'];
+  const roleLabels = isAr
+    ? hasFifthBand
+      ? ['الرقم الأول', 'الرقم الثاني', 'المُضاعِف', 'نسبة السماح', 'النطاق الفيوزي']
+      : ['الرقم الأول', 'الرقم الثاني', 'المُضاعِف', 'نسبة السماح']
+    : hasFifthBand
+      ? ['Digit 1', 'Digit 2', 'Multiplier', 'Tolerance', 'Fusible Band']
+      : ['Digit 1', 'Digit 2', 'Multiplier', 'Tolerance'];
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 transition-colors">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-          <span>مقاومة زخرفية / فيوزية (جسم خزفي)</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            {isAr
+              ? 'مقاومة زخرفية / فيوزية (جسم خزفي)'
+              : 'Decorative / Fusible Resistor (Ceramic Body)'}
+          </span>
           <span className="hidden sm:inline" aria-hidden="true">·</span>
-          <span className="hidden sm:inline">انقر على أي نطاق لتعديله</span>
+          <span className="hidden sm:inline">
+            {isAr ? 'انقر على أي نطاق لتعديله' : 'Click any band to edit'}
+          </span>
         </div>
         <button
           type="button"
           onClick={onFlipDirection}
-          className="inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
-          title="عكس ترتيب الألوان"
+          className="inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+          title={isAr ? 'عكس ترتيب الألوان' : 'Flip band direction'}
         >
           <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>عكس الاتجاه</span>
+          <span>{isAr ? 'عكس الاتجاه' : 'Flip Direction'}</span>
         </button>
       </div>
 
       <div
         dir="ltr"
-        className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50 px-2 py-4 sm:px-6 sm:py-6"
+        className="relative overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-2 py-4 sm:px-6 sm:py-6"
         style={{
-          backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+          backgroundImage:
+            theme === 'dark'
+              ? 'radial-gradient(#334155 1px, transparent 1px)'
+              : 'radial-gradient(#cbd5e1 1px, transparent 1px)',
           backgroundSize: '18px 18px',
         }}
       >
@@ -82,7 +102,11 @@ export const DecorativeResistorGraphic: React.FC<
           viewBox="0 0 680 190"
           className="mx-auto w-full max-w-[640px] select-none"
           role="img"
-          aria-label="رسم تفاعلي للمقاومة الزخرفية الخزفية"
+          aria-label={
+            isAr
+              ? 'رسم تفاعلي للمقاومة الزخرفية الخزفية'
+              : 'Interactive ceramic fusible resistor graphic'
+          }
         >
           <defs>
             <linearGradient id="decLeadMetal" x1="0" y1="0" x2="0" y2="1">
@@ -117,7 +141,7 @@ export const DecorativeResistorGraphic: React.FC<
             strokeWidth="0.75"
           />
 
-          {/* Chunky ridged ceramic fusible body matching real power/decorative resistors */}
+          {/* Ceramic fusible body */}
           <path
             d="M 142,46
                C 158,38 182,38 202,48
@@ -135,7 +159,6 @@ export const DecorativeResistorGraphic: React.FC<
             strokeWidth="1.6"
           />
 
-          {/* Subtle matte ceramic end shoulders */}
           <line
             x1="194"
             y1="50"
@@ -171,7 +194,7 @@ export const DecorativeResistorGraphic: React.FC<
                 className="cursor-pointer"
                 role="button"
                 tabIndex={0}
-                aria-label={`${roleLabels[idx]}: ${colorDef.nameAr}`}
+                aria-label={`${roleLabels[idx]}: ${getColorLabel(colorDef, lang)}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -194,10 +217,10 @@ export const DecorativeResistorGraphic: React.FC<
                       y1={24}
                       x2={x + width / 2}
                       y2={42}
-                      stroke="#2563EB"
+                      stroke="#3B82F6"
                       strokeWidth="2"
                     />
-                    <circle cx={x + width / 2} cy={22} r="4" fill="#2563EB" />
+                    <circle cx={x + width / 2} cy={22} r="4" fill="#3B82F6" />
                     <rect
                       x={x - 3}
                       y={yTop - 4}
@@ -205,7 +228,7 @@ export const DecorativeResistorGraphic: React.FC<
                       height={height + 8}
                       rx="3"
                       fill="none"
-                      stroke="#2563EB"
+                      stroke="#3B82F6"
                       strokeWidth="2.2"
                     />
                   </>
@@ -235,7 +258,7 @@ export const DecorativeResistorGraphic: React.FC<
                   y={172}
                   textAnchor="middle"
                   className="font-mono text-[11px] font-semibold"
-                  fill={isSelected ? '#2563EB' : '#64748B'}
+                  fill={isSelected ? '#3B82F6' : theme === 'dark' ? '#94A3B8' : '#64748B'}
                 >
                   {idx + 1}
                 </text>
@@ -245,16 +268,18 @@ export const DecorativeResistorGraphic: React.FC<
         </svg>
 
         <div
-          dir="rtl"
-          className="mt-3 flex flex-wrap items-center justify-center gap-2 border-t border-slate-200/80 pt-3"
+          dir={isAr ? 'rtl' : 'ltr'}
+          className="mt-3 flex flex-wrap items-center justify-center gap-2 border-t border-slate-200/80 dark:border-slate-800 pt-3"
         >
           {visibleBands.map((colorId, idx) => {
             const def = COLOR_MAP[colorId];
             const isSelected = idx === activeBandIndex;
             const extraName =
               idx === 4
-                ? FIFTH_SPECIAL_BAND_LABELS[colorId] ?? def.nameAr
-                : def.nameAr;
+                ? isAr
+                  ? FIFTH_SPECIAL_BAND_LABELS[colorId] ?? def.nameAr
+                  : FIFTH_SPECIAL_BAND_LABELS_EN[colorId] ?? def.nameEn
+                : getColorLabel(def, lang);
 
             return (
               <button
@@ -263,8 +288,8 @@ export const DecorativeResistorGraphic: React.FC<
                 onClick={() => onSelectBand(idx)}
                 className={`inline-flex max-w-full min-h-[38px] sm:min-h-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   isSelected
-                    ? 'border-blue-600 bg-blue-50 text-blue-900 font-semibold'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 font-semibold'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
                 <span

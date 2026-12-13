@@ -129,10 +129,17 @@ function buildSuccess(
 
 export function parsePrintedResistorCode(
   rawInput: string,
+  lang: 'ar' | 'en' = 'ar',
 ): PrintedCodeCalculation | PrintedCodeError {
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return { ok: false, error: 'أدخل الكود أو الرقم المطبوع على المقاومة (مثل 103 أو 4K7 أو 01C).' };
+    return {
+      ok: false,
+      error:
+        lang === 'en'
+          ? 'Enter the code printed on the resistor (e.g. 103, 4K7, or 01C).'
+          : 'أدخل الكود أو الرقم المطبوع على المقاومة (مثل 103 أو 4K7 أو 01C).',
+    };
   }
 
   // Normalize Arabic-Indic digits to ASCII digits if entered
@@ -149,12 +156,24 @@ export function parsePrintedResistorCode(
     .replace(/\s+/g, '');
 
   if (!cleaned) {
-    return { ok: false, error: 'أدخل رمز مقاومة صالحاً بعد إزالة الواط.' };
+    return {
+      ok: false,
+      error:
+        lang === 'en'
+          ? 'Enter a valid resistor code after the wattage rating.'
+          : 'أدخل رمز مقاومة صالحاً بعد قيمة القدرة (الواط).',
+    };
   }
 
   // 1. Zero-ohm jumper (0, 00, 000, 0000)
   if (/^0{1,4}$/.test(cleaned)) {
-    return buildSuccess(cleaned, 'مقاومة صفرية (Jumper)', 0, null, '0 Ω');
+    return buildSuccess(
+      cleaned,
+      lang === 'en' ? 'Zero-Ohm Jumper' : 'مقاومة صفرية (Jumper)',
+      0,
+      null,
+      '0 Ω',
+    );
   }
 
   // 2. EIA-96 1% code: exactly 2 digits (01..96) + 1 EIA-96 multiplier letter
@@ -167,7 +186,7 @@ export function parsePrintedResistorCode(
       const ohms = baseVal * mult;
       return buildSuccess(
         cleaned,
-        'كود EIA-96 دقيق (±1%)',
+        lang === 'en' ? 'EIA-96 Precision Code (±1%)' : 'كود EIA-96 دقيق (±1%)',
         ohms,
         1,
         `${baseVal} × ${formatCleanNumber(mult, 4)}`,
@@ -193,12 +212,24 @@ export function parsePrintedResistorCode(
   if (rkmMatch) {
     const [, left, unitChar, right] = rkmMatch;
     if (left === '' && right === '') {
-      return { ok: false, error: 'الصيغة غير مكتملة. مثال: 4R7 أو 4K7 أو 10K.' };
+      return {
+        ok: false,
+        error:
+          lang === 'en'
+            ? 'Incomplete format. Example: 4R7, 4K7, or 10K.'
+            : 'الصيغة غير مكتملة. مثال: 4R7 أو 4K7 أو 10K.',
+      };
     }
     const numStr = `${left || '0'}.${right || '0'}`;
     const baseNum = Number(numStr);
     if (!Number.isFinite(baseNum)) {
-      return { ok: false, error: 'تعذر قراءة الرقم داخل الكود.' };
+      return {
+        ok: false,
+        error:
+          lang === 'en'
+            ? 'Could not parse digits in code.'
+            : 'تعذر قراءة الرقم داخل الكود.',
+      };
     }
     const unitMult = unitChar === 'K' ? 1_000 : unitChar === 'M' ? 1_000_000 : 1;
     const ohms = baseNum * unitMult;
@@ -211,7 +242,7 @@ export function parsePrintedResistorCode(
 
     return buildSuccess(
       cleaned,
-      'ترميز حرفي (R/K/M)',
+      lang === 'en' ? 'R/K/M Letter Notation' : 'ترميز حرفي (R/K/M)',
       ohms,
       detectedTol,
       formulaLabel,
@@ -227,7 +258,7 @@ export function parsePrintedResistorCode(
     const ohms = num * unitMult;
     return buildSuccess(
       cleaned,
-      'قيمة مباشرة بوحدة R/K/M',
+      lang === 'en' ? 'Direct R/K/M Value' : 'قيمة مباشرة بترميز R/K/M',
       ohms,
       detectedTol,
       `${num} × ${formatCleanNumber(unitMult, 0)}`,
@@ -242,7 +273,7 @@ export function parsePrintedResistorCode(
     const ohms = sig * mult;
     return buildSuccess(
       cleaned,
-      'كود SMD ثلاثي الأرقام (±5%)',
+      lang === 'en' ? '3-Digit SMD Code (±5%)' : 'كود SMD ثلاثي الأرقام (±5%)',
       ohms,
       5,
       `${sig} × 10^${exp}`,
@@ -257,7 +288,7 @@ export function parsePrintedResistorCode(
     const ohms = sig * mult;
     return buildSuccess(
       cleaned,
-      'كود SMD رباعي دقيق (±1%)',
+      lang === 'en' ? '4-Digit Precision SMD (±1%)' : 'كود SMD رباعي دقيق (±1%)',
       ohms,
       1,
       `${sig} × 10^${exp}`,
@@ -270,7 +301,7 @@ export function parsePrintedResistorCode(
     if (Number.isFinite(val) && val >= 0) {
       return buildSuccess(
         cleaned,
-        'قيمة أوم مباشرة',
+        lang === 'en' ? 'Direct Ohm Value' : 'قيمة أوم مباشرة',
         val,
         null,
         `${formatCleanNumber(val, 4)} Ω`,
@@ -281,7 +312,9 @@ export function parsePrintedResistorCode(
   return {
     ok: false,
     error:
-      'صيغة الكود غير معروفة. أمثلة صحيحة: 103، 4702، 4K7، R22، 2M2، 01C، 10K.',
+      lang === 'en'
+        ? 'Unrecognized code format. Examples: 103, 4702, 4K7, R22, 2M2, 01C, 10K.'
+        : 'صيغة الكود غير معروفة. أمثلة صحيحة: 103، 4702، 4K7، R22، 2M2، 01C، 10K.',
   };
 }
 

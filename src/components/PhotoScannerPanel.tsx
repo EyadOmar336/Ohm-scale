@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Bell,
   Camera,
   CheckCircle2,
   Loader2,
@@ -10,24 +11,27 @@ import {
   X,
 } from 'lucide-react';
 import { BandCount, BodyFinish, ResistorColorId } from '../lib/resistor';
+import { useAppSettings } from '../lib/i18n';
+import {
+  AnalysisResultPayload,
+  ackScanJobsOnServer,
+  removeCompletedScansFromIdb,
+  requestAndEnableNotifications,
+  startResilientResistorScan,
+} from '../lib/scanStore';
 
-export interface AnalysisResultPayload {
-  resistorDetected: boolean;
-  bandCount: BandCount;
-  isFusibleFiveBand?: boolean;
-  bands: ResistorColorId[];
-  bodyType: BodyFinish;
-  confidence: 'high' | 'medium' | 'low';
-  noteAr: string;
-}
+export type { AnalysisResultPayload };
 
 interface PhotoScannerPanelProps {
-  onDetected: (result: AnalysisResultPayload) => void;
+  onDetected: (result: AnalysisResultPayload, jobId?: string) => void;
 }
 
 export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
   onDetected,
 }) => {
+  const { lang } = useAppSettings();
+  const isAr = lang === 'ar';
+
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
@@ -36,6 +40,13 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<AnalysisResultPayload | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(
+    () =>
+      typeof window !== 'undefined' && 'Notification' in window
+        ? Notification.permission
+        : 'unsupported',
+  );
+  const [enablingNotif, setEnablingNotif] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -81,23 +92,28 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
     const playPromise = video.play();
     if (playPromise !== undefined) {
       playPromise.catch((err: unknown) => {
-        // Ignore AbortError when media is paused or removed from DOM before playback starts
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
         }
         if (isMountedRef.current) {
-          setCameraError('تعذر تشغيل بث الكاميرا في المتصفح.');
+          setCameraError(
+            isAr
+              ? 'تعذر تشغيل بث الكاميرا في المتصفح.'
+              : 'Could not start camera preview in browser.',
+          );
         }
       });
     }
-  }, [cameraActive]);
+  }, [cameraActive, isAr]);
 
   const startCamera = async () => {
     setCameraError(null);
     setAnalysisError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError(
-        'المتصفح الحالي لا يدعم الوصول المباشر للكاميرا. يمكنك رفع صورة من الجهاز بدلاً من ذلك.',
+        isAr
+          ? 'المتصفح الحالي لا يدعم الوصول المباشر للكاميرا. يمكنك رفع صورة من الجهاز بدلاً من ذلك.'
+          : 'This browser does not support direct camera access. You can upload an image instead.',
       );
       return;
     }
@@ -124,7 +140,9 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
     } catch {
       if (isMountedRef.current) {
         setCameraError(
-          'تعذر فتح الكاميرا (قد تكون الصلاحية مرفوضة أو لا توجد كاميرا متصلة). يمكنك رفع صورة المقاومة مباشرة.',
+          isAr
+            ? 'تعذر فتح الكاميرا (قد تكون الصلاحية مرفوضة أو لا توجد كاميرا متصلة). يمكنك رفع صورة المقاومة مباشرة.'
+            : 'Could not open camera (permission denied or no camera available). You can upload a photo directly.',
         );
         setCameraActive(false);
       }
@@ -136,7 +154,7 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
     if (!video || !video.videoWidth || !video.videoHeight) return;
 
     const canvas = document.createElement('canvas');
-    const maxDim = 1280;
+    const maxDim = 768;
     const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
@@ -144,7 +162,7 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
     if (!ctx) return;
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
     setPreviewDataUrl(dataUrl);
     setPreviewMimeType('image/jpeg');
     setLastResult(null);
@@ -153,9 +171,13 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
     void runAnalysis(dataUrl, 'image/jpeg');
   };
 
-  const loadImageFile = (file: File) => {
+  const loadImageFile = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) {
-      setAnalysisError('يرجى اختيار ملف صورة صالح (JPG أو PNG أو WEBP).');
+      setAnalysisError(
+        isAr
+          ? 'يرجى اختيار ملف صورة صالح (JPG أو PNG أو WEBP).'
+          : 'Please choose a valid image file (JPG, PNG, or WEBP).',
+      );
       return;
     }
     stopCamera();
@@ -165,10 +187,9 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       const rawUrl = String(reader.result || '');
-      // Downscale very large phone photos to keep upload fast & crisp
       const img = new Image();
       img.onload = () => {
-        const maxDim = 1400;
+        const maxDim = 800;
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
@@ -180,32 +201,60 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.92);
+        const compressed = canvas.toDataURL('image/jpeg', 0.78);
         setPreviewDataUrl(compressed);
         setPreviewMimeType('image/jpeg');
       };
       img.src = rawUrl;
     };
     reader.readAsDataURL(file);
-  };
+  }, [isAr, stopCamera]);
 
   const rotatePreview90 = () => {
     if (!previewDataUrl) return;
     const img = new Image();
     img.onload = () => {
+      const maxDim = 800;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
-      canvas.width = img.height;
-      canvas.height = img.width;
+      canvas.width = Math.round(img.height * scale);
+      canvas.height = Math.round(img.width * scale);
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate(Math.PI / 2);
-      ctx.drawImage(img, -img.width / 2, -img.height / 2);
-      const rotated = canvas.toDataURL('image/jpeg', 0.92);
+      ctx.drawImage(
+        img,
+        (-img.width * scale) / 2,
+        (-img.height * scale) / 2,
+        img.width * scale,
+        img.height * scale,
+      );
+      const rotated = canvas.toDataURL('image/jpeg', 0.8);
       setPreviewDataUrl(rotated);
       setPreviewMimeType('image/jpeg');
     };
     img.src = previewDataUrl;
+  };
+
+  const handleEnableNotifications = async () => {
+    setEnablingNotif(true);
+    try {
+      const res = await requestAndEnableNotifications(lang);
+      if (isMountedRef.current) {
+        setNotifPermission(
+          typeof window !== 'undefined' && 'Notification' in window
+            ? Notification.permission
+            : res.granted
+              ? 'granted'
+              : 'denied',
+        );
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setEnablingNotif(false);
+      }
+    }
   };
 
   const runAnalysis = async (dataUrlOverride?: string, mimeOverride?: string) => {
@@ -213,33 +262,23 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
     const targetMime = mimeOverride || previewMimeType;
     if (!targetDataUrl) return;
 
+    const jobId = `scan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setIsAnalyzing(true);
     setAnalysisError(null);
     setLastResult(null);
 
     try {
-      const res = await fetch('/api/analyze-resistor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: targetDataUrl,
-          mimeType: targetMime,
-        }),
+      const data = await startResilientResistorScan({
+        jobId,
+        imageBase64: targetDataUrl,
+        mimeType: targetMime,
+        lang,
       });
-
-      const data = (await res.json()) as Partial<AnalysisResultPayload> & {
-        error?: string;
-      };
-
-      if (!res.ok) {
-        setAnalysisError(
-          data.error || 'تعذر تحليل الصورة. تأكد من الإضاءة وحاول مرة أخرى.',
-        );
-        return;
-      }
 
       const payload: AnalysisResultPayload = {
         resistorDetected: Boolean(data.resistorDetected),
+        resistorKind: data.resistorKind === 'smd' ? 'smd' : 'bands',
+        printedCode: typeof data.printedCode === 'string' ? data.printedCode.trim() : '',
         bandCount:
           data.bandCount === 5 || data.bandCount === 6 ? data.bandCount : 4,
         isFusibleFiveBand: Boolean(data.isFusibleFiveBand),
@@ -257,17 +296,38 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
           data.confidence === 'low'
             ? data.confidence
             : 'medium',
+        ohms: data.ohms,
         noteAr: data.noteAr || '',
       };
 
-      setLastResult(payload);
-      if (payload.resistorDetected && payload.bands.length >= 4) {
-        onDetected(payload);
+      if (isMountedRef.current) {
+        setLastResult(payload);
       }
-    } catch {
-      setAnalysisError('حدث خطأ في الاتصال بالخادم أثناء تحليل الصورة.');
+      const isValidDetection =
+        payload.resistorDetected &&
+        (payload.resistorKind === 'smd'
+          ? Boolean(payload.printedCode)
+          : payload.bands.length >= 4);
+      if (isValidDetection) {
+        onDetected(payload, jobId);
+        void removeCompletedScansFromIdb([jobId]);
+        void ackScanJobsOnServer([jobId]);
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current) {
+        const message = err instanceof Error ? err.message : '';
+        setAnalysisError(
+          message && message !== 'Analysis failed'
+            ? message
+            : isAr
+              ? 'حدث خطأ في الاتصال بالخادم أثناء تحليل الصورة.'
+              : 'Network error while analyzing image.',
+        );
+      }
     } finally {
-      setIsAnalyzing(false);
+      if (isMountedRef.current) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
@@ -283,20 +343,54 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
         }
       }
     },
-    [],
+    [loadImageFile],
   );
 
   const confidenceLabel = (conf: 'high' | 'medium' | 'low') => {
-    if (conf === 'high') return 'دقة قراءة عالية';
-    if (conf === 'medium') return 'دقة قراءة متوسطة';
-    return 'دقة قراءة منخفضة';
+    if (isAr) {
+      if (conf === 'high') return 'دقة قراءة عالية';
+      if (conf === 'medium') return 'دقة قراءة متوسطة';
+      return 'دقة قراءة منخفضة';
+    }
+    if (conf === 'high') return 'High confidence';
+    if (conf === 'medium') return 'Medium confidence';
+    return 'Low confidence';
   };
 
   return (
     <div className="space-y-4" onPaste={handlePaste}>
-      <p className="text-xs leading-relaxed text-slate-600">
-        صوّر المقاومة أفقياً على خلفية فاتحة وبإضاءة واضحة، أو ارفع صورة لها وسيتم التعرف على الألوان وحساب القيمة بالكيلو أوم تلقائياً.
+      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+        {isAr
+          ? 'صوّر المقاومة أفقياً على خلفية فاتحة وبإضاءة واضحة (أو قرّب الكاميرا من كود مقاومة الـ SMD المطبوع)، وسيتم التعرف على الألوان أو الكود وحساب القيمة تلقائياً.'
+          : 'Take a clear photo of a color-banded resistor or a printed SMD resistor chip to detect its bands or printed code automatically.'}
       </p>
+
+      {notifPermission === 'default' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200 min-w-0 flex-1">
+            <Bell className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span className="leading-snug">
+              {isAr
+                ? 'فعّل الإشعارات ليصلك تنبيه عند انتهاء الفحص حتى لو أغلقت التطبيق، مع تذكير يومي.'
+                : 'Enable notifications to get alerted when a scan finishes even if closed, plus a daily check reminder.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleEnableNotifications()}
+            disabled={enablingNotif}
+            className="rounded-md bg-blue-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {enablingNotif
+              ? isAr
+                ? 'جارٍ التفعيل...'
+                : 'Enabling...'
+              : isAr
+                ? 'تفعيل الإشعارات'
+                : 'Enable Alerts'}
+          </button>
+        </div>
+      )}
 
       {/* Action buttons for Camera / Upload */}
       <div className="grid grid-cols-2 gap-2">
@@ -305,19 +399,19 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
           onClick={cameraActive ? stopCamera : startCamera}
           className={`inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
             cameraActive
-              ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
+              ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/60'
               : 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
           }`}
         >
           {cameraActive ? (
             <>
               <VideoOff className="h-4 w-4" aria-hidden="true" />
-              <span>إغلاق الكاميرا</span>
+              <span>{isAr ? 'إغلاق الكاميرا' : 'Close Camera'}</span>
             </>
           ) : (
             <>
               <Camera className="h-4 w-4" aria-hidden="true" />
-              <span>فتح الكاميرا</span>
+              <span>{isAr ? 'فتح الكاميرا' : 'Open Camera'}</span>
             </>
           )}
         </button>
@@ -325,10 +419,10 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap"
         >
           <Upload className="h-4 w-4" aria-hidden="true" />
-          <span>رفع صورة</span>
+          <span>{isAr ? 'رفع صورة' : 'Upload Photo'}</span>
         </button>
 
         <input
@@ -345,15 +439,15 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
       </div>
 
       {cameraError && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/60 p-3 text-xs text-amber-900 dark:text-amber-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
           <span>{cameraError}</span>
         </div>
       )}
 
       {/* Live Camera Viewfinder */}
       {cameraActive && (
-        <div className="overflow-hidden rounded-lg border border-slate-300 bg-slate-950">
+        <div className="overflow-hidden rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-950">
           <div className="relative aspect-[4/3] sm:aspect-video w-full">
             <video
               ref={videoRef}
@@ -361,18 +455,17 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
               muted
               className="h-full w-full object-cover"
             />
-            {/* Optical resistor alignment reticle */}
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="h-16 w-4/5 max-w-[280px] rounded-md border-2 border-dashed border-white/85 bg-black/15 flex items-center justify-center">
                 <span className="text-[11px] font-medium text-white drop-shadow">
-                  ضع المقاومة أفقياً داخل الإطار
+                  {isAr ? 'ضع المقاومة أفقياً داخل الإطار' : 'Align resistor horizontally inside frame'}
                 </span>
               </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 px-3 py-2.5">
             <span className="text-[11px] text-slate-300">
-              اقترب بوضوح مع تجنب الانعكاس القوي
+              {isAr ? 'قرّب الكاميرا بوضوح وتجنّب الانعكاس القوي' : 'Get close clearly and avoid glare'}
             </span>
             <button
               type="button"
@@ -380,7 +473,7 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 cursor-pointer whitespace-nowrap"
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
-              <span>التقاط وتحليل</span>
+              <span>{isAr ? 'التقاط وتحليل' : 'Capture & Scan'}</span>
             </button>
           </div>
         </div>
@@ -411,27 +504,31 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
           }}
           className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center transition-colors ${
             dragOver
-              ? 'border-blue-500 bg-blue-50/70'
-              : 'border-slate-300 bg-slate-50 hover:border-slate-400 hover:bg-slate-100/70'
+              ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/40'
+              : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-slate-400 dark:hover:border-slate-600 hover:bg-slate-100/70 dark:hover:bg-slate-800'
           }`}
         >
           <Upload className="mb-2 h-6 w-6 text-slate-400" aria-hidden="true" />
-          <span className="text-xs font-semibold text-slate-700">
-            اسحب صورة المقاومة هنا أو انقر للاختيار
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            {isAr
+              ? 'اسحب صورة المقاومة هنا أو انقر للاختيار'
+              : 'Drag a resistor photo here or tap to select'}
           </span>
-          <span className="mt-1 text-[11px] text-slate-500">
-            يدعم الكاميرا المباشرة، رفع الملفات، أو اللصق السريع (Ctrl+V)
+          <span className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            {isAr
+              ? 'يدعم التصوير المباشر بالكاميرا، أو رفع الملفات، أو اللصق السريع (Ctrl+V)'
+              : 'Supports live camera, file upload, or clipboard paste (Ctrl+V)'}
           </span>
         </div>
       )}
 
       {/* Preview Image & Analyze Button */}
       {!cameraActive && previewDataUrl && (
-        <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <div className="relative overflow-hidden rounded-md border border-slate-200 bg-white">
+        <div className="space-y-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3">
+          <div className="relative overflow-hidden rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950">
             <img
               src={previewDataUrl}
-              alt="معاينة المقاومة المراد فحصها"
+              alt={isAr ? 'معاينة المقاومة المراد فحصها' : 'Resistor photo preview'}
               referrerPolicy="no-referrer"
               className="mx-auto max-h-56 w-full object-contain"
             />
@@ -442,8 +539,8 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
                 setLastResult(null);
                 setAnalysisError(null);
               }}
-              aria-label="إزالة الصورة"
-              className="absolute top-2 left-2 rounded-md bg-slate-900/75 p-1.5 text-white transition-colors hover:bg-slate-900 cursor-pointer"
+              aria-label={isAr ? 'إزالة الصورة' : 'Remove photo'}
+              className={`absolute top-2 ${isAr ? 'left-2' : 'right-2'} rounded-md bg-slate-900/75 p-1.5 text-white transition-colors hover:bg-slate-900 cursor-pointer`}
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -454,10 +551,10 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
               type="button"
               onClick={rotatePreview90}
               disabled={isAnalyzing}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>تدوير 90°</span>
+              <span>{isAr ? 'تدوير 90°' : 'Rotate 90°'}</span>
             </button>
 
             <button
@@ -469,24 +566,32 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
               {isAnalyzing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>جاري قراءة الألوان...</span>
+                  <span>{isAr ? 'جارٍ قراءة المقاومة...' : 'Analyzing resistor...'}</span>
                 </>
               ) : (
                 <>
                   <Camera className="h-4 w-4" aria-hidden="true" />
-                  <span>قراءة قيمة المقاومة</span>
+                  <span>{isAr ? 'قراءة قيمة المقاومة' : 'Read Resistor Value'}</span>
                 </>
               )}
             </button>
           </div>
+
+          {isAnalyzing && (
+            <p className="text-[11px] leading-relaxed text-blue-700 dark:text-blue-300">
+              {isAr
+                ? 'يستمر الفحص في الخلفية حتى عند إغلاق الموقع أو التطبيق، وسيُحفَظ القياس في السجل ويصلك إشعار فور الانتهاء.'
+                : 'Verification continues in the background even if you close the app; the resistor will be saved and notified once complete.'}
+            </p>
+          )}
         </div>
       )}
 
       {/* Analysis Error */}
       {analysisError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-800 dark:text-rose-200">
           <div className="flex items-start gap-2 min-w-0 flex-1">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
             <span>{analysisError}</span>
           </div>
           {previewDataUrl && (
@@ -494,9 +599,9 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
               type="button"
               onClick={() => void runAnalysis()}
               disabled={isAnalyzing}
-              className="min-h-[36px] rounded-md border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[36px] rounded-md border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 px-3 py-1 text-xs font-semibold text-rose-800 dark:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/40 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              إعادة المحاولة
+              {isAr ? 'إعادة المحاولة' : 'Retry'}
             </button>
           )}
         </div>
@@ -507,20 +612,28 @@ export const PhotoScannerPanel: React.FC<PhotoScannerPanelProps> = ({
         <div
           className={`rounded-lg border p-3 text-xs ${
             lastResult.resistorDetected
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-              : 'border-amber-200 bg-amber-50 text-amber-950'
+              ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100'
+              : 'border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100'
           }`}
         >
           <div className="mb-1 flex items-center gap-1.5 font-semibold">
             {lastResult.resistorDetected ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-700 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
             ) : (
-              <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" aria-hidden="true" />
             )}
             <span>
               {lastResult.resistorDetected
-                ? `تم التعرف على مقاومة ${lastResult.bandCount} نطاقات · ${confidenceLabel(lastResult.confidence)}`
-                : 'لم يتم رصد مقاومة واضحة'}
+                ? lastResult.resistorKind === 'smd' && lastResult.printedCode
+                  ? isAr
+                    ? `تم التعرف على كود SMD (${lastResult.printedCode}) · ${confidenceLabel(lastResult.confidence)}`
+                    : `Detected SMD code (${lastResult.printedCode}) · ${confidenceLabel(lastResult.confidence)}`
+                  : isAr
+                    ? `تم التعرف على مقاومة ${lastResult.bandCount} نطاقات · ${confidenceLabel(lastResult.confidence)}`
+                    : `Detected ${lastResult.bandCount}-band resistor · ${confidenceLabel(lastResult.confidence)}`
+                : isAr
+                  ? 'لم يتم رصد مقاومة واضحة'
+                  : 'No resistor clearly detected'}
             </span>
           </div>
           {lastResult.noteAr && (

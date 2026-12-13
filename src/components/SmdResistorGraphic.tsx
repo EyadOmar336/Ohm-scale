@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppSettings } from '../lib/i18n';
 
 interface SmdResistorGraphicProps {
   displayCode: string;
@@ -11,23 +12,38 @@ export const SmdResistorGraphic: React.FC<SmdResistorGraphicProps> = ({
   systemLabelAr,
   isValid,
 }) => {
+  const { theme, lang } = useAppSettings();
+  const isAr = lang === 'ar';
   const shown = displayCode.trim() ? displayCode.trim().toUpperCase() : '103';
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 transition-colors">
       <div className="mb-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <span>معاينة المقاومة السطحية / المطبوعة</span>
+        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            {isAr
+              ? 'معاينة المقاومة السطحية / المطبوعة'
+              : 'SMD / Printed Resistor Preview'}
+          </span>
           <span aria-hidden="true">·</span>
-          <span>{isValid ? systemLabelAr : 'تحقق من الكود المدخل'}</span>
+          <span>
+            {isValid
+              ? systemLabelAr
+              : isAr
+                ? 'تحقق من الكود المدخل'
+                : 'Check entered code'}
+          </span>
         </div>
       </div>
 
       <div
         dir="ltr"
-        className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50 px-4 py-7"
+        className="relative overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-4 py-7"
         style={{
-          backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+          backgroundImage:
+            theme === 'dark'
+              ? 'radial-gradient(#334155 1px, transparent 1px)'
+              : 'radial-gradient(#cbd5e1 1px, transparent 1px)',
           backgroundSize: '18px 18px',
         }}
       >
@@ -35,7 +51,11 @@ export const SmdResistorGraphic: React.FC<SmdResistorGraphicProps> = ({
           viewBox="0 0 680 190"
           className="mx-auto w-full max-w-[540px] select-none"
           role="img"
-          aria-label={`مقاومة سطحية مطبوع عليها ${shown}`}
+          aria-label={
+            isAr
+              ? `مقاومة سطحية مطبوع عليها ${shown}`
+              : `Surface mount resistor marked ${shown}`
+          }
         >
           <defs>
             <linearGradient id="smdCap" x1="0" y1="0" x2="0" y2="1">
@@ -59,8 +79,8 @@ export const SmdResistorGraphic: React.FC<SmdResistorGraphicProps> = ({
             width="92"
             height="106"
             rx="8"
-            fill="#E2E8F0"
-            stroke="#CBD5E1"
+            fill={theme === 'dark' ? '#334155' : '#E2E8F0'}
+            stroke={theme === 'dark' ? '#475569' : '#CBD5E1'}
             strokeWidth="1.5"
           />
           <rect
@@ -69,8 +89,8 @@ export const SmdResistorGraphic: React.FC<SmdResistorGraphicProps> = ({
             width="92"
             height="106"
             rx="8"
-            fill="#E2E8F0"
-            stroke="#CBD5E1"
+            fill={theme === 'dark' ? '#334155' : '#E2E8F0'}
+            stroke={theme === 'dark' ? '#475569' : '#CBD5E1'}
             strokeWidth="1.5"
           />
 

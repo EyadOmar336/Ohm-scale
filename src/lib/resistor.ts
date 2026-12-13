@@ -484,6 +484,7 @@ const COLOR_TEXT_ALIASES: Record<string, ResistorColorId> = {
 
 export function parseColorsFromText(
   rawText: string,
+  lang: 'ar' | 'en' = 'ar',
 ): { bandCount: BandCount; bands: ResistorColorId[]; error?: string } {
   const cleaned = rawText
     .trim()
@@ -492,7 +493,14 @@ export function parseColorsFromText(
   const tokens = cleaned.split(/\s+/).filter(Boolean);
 
   if (tokens.length === 0) {
-    return { bandCount: 4, bands: [], error: 'اكتب أسماء الألوان مفصولة بمسافة.' };
+    return {
+      bandCount: 4,
+      bands: [],
+      error:
+        lang === 'en'
+          ? 'Enter color names separated by spaces.'
+          : 'اكتب أسماء الألوان مفصولة بمسافة.',
+    };
   }
 
   const mapped: ResistorColorId[] = [];
@@ -511,7 +519,10 @@ export function parseColorsFromText(
     return {
       bandCount: 4,
       bands: [],
-      error: `لون غير معروف: «${unknown[0]}». استخدم أسماء مثل: بني، أسود، أحمر، برتقالي، ذهبي.`,
+      error:
+        lang === 'en'
+          ? `Unknown color: "${unknown[0]}". Try names like: brown, black, red, orange, gold.`
+          : `لون غير معروف: «${unknown[0]}». استخدم أسماء مثل: بني، أسود، أحمر، برتقالي، ذهبي.`,
     };
   }
 
@@ -519,7 +530,10 @@ export function parseColorsFromText(
     return {
       bandCount: 4,
       bands: [],
-      error: 'أدخل على الأقل 3 ألوان (أو 4/5/6 ألوان كاملة بالترتيب).',
+      error:
+        lang === 'en'
+          ? 'Enter at least 3 colors (or 4, 5, or 6 colors in order).'
+          : 'أدخل 3 ألوان على الأقل (أو 4 أو 5 أو 6 ألوان كاملة بالترتيب).',
     };
   }
 
@@ -547,7 +561,10 @@ export function parseColorsFromText(
       return {
         bandCount,
         bands: [],
-        error: `اللون «${c?.nameAr ?? trimmed[i]}» لا يُستخدم في خانة الأرقام (النطاق ${i + 1}).`,
+        error:
+          lang === 'en'
+            ? `Color "${c?.nameEn ?? trimmed[i]}" cannot be used as a digit (Band ${i + 1}).`
+            : `اللون «${c?.nameAr ?? trimmed[i]}» لا يُستخدم في نطاق الأرقام (النطاق ${i + 1}).`,
       };
     }
   }
@@ -555,7 +572,10 @@ export function parseColorsFromText(
     return {
       bandCount,
       bands: [],
-      error: 'النطاق الأول لا يمكن أن يكون أسود.',
+      error:
+        lang === 'en'
+          ? 'Band 1 cannot be black.'
+          : 'لا يمكن أن يكون النطاق الأول باللون الأسود.',
     };
   }
 
@@ -564,7 +584,10 @@ export function parseColorsFromText(
     return {
       bandCount,
       bands: [],
-      error: `اللون «${COLOR_MAP[trimmed[tolIdx]]?.nameAr}» لا يُستخدم كنطاق سماح في الخانة ${tolIdx + 1}.`,
+      error:
+        lang === 'en'
+          ? `Color "${COLOR_MAP[trimmed[tolIdx]]?.nameEn}" cannot be used as tolerance in Band ${tolIdx + 1}.`
+          : `اللون «${COLOR_MAP[trimmed[tolIdx]]?.nameAr}» لا يُستخدم لتحديد نسبة السماح في النطاق ${tolIdx + 1}.`,
     };
   }
 
